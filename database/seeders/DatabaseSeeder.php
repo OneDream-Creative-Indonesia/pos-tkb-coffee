@@ -27,5 +27,7 @@ class DatabaseSeeder extends Seeder
                 'role' => 'cashier',
             ]
         );
+
+        $this->call(IngredientSeeder::class);
     }
 }
