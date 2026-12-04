@@ -220,4 +220,68 @@ class PosController extends Controller
 
         return redirect()->route('pos.index', ['tab' => 'queue'])->with('success', $msg);
     }
+
+    public function destroyOrder(Order $order)
+    {
+        $invoice = $order->invoice_number;
+
+        DB::transaction(function () use ($order) {
+            if ($order->status === 'completed') {
+                $order->load('items.menu.ingredients');
+
+                foreach ($order->items as $item) {
+                    $menu = $item->menu;
+                    if (! $menu) {
+                        continue;
+                    }
+
+                    if ($menu->track_stock) {
+                        $before = $menu->stock;
+                        $after = $before + $item->quantity;
+                        $menu->update(['stock' => $after]);
+
+                        StockMovement::create([
+                            'reference_type' => 'menu',
+                            'reference_id' => $menu->id,
+                            'item_name' => $menu->name,
+                            'type' => 'in',
+                            'quantity' => $item->quantity,
+                            'before_stock' => $before,
+                            'after_stock' => $after,
+                            'unit_cost' => $menu->cost_price,
+                            'notes' => "Hapus orderan {$order->invoice_number}",
+                        ]);
+                    }
+
+                    if ($menu->auto_deduct_ingredients && $menu->ingredients->isNotEmpty()) {
+                        foreach ($menu->ingredients as $ing) {
+                            $restoreQty = (float) $ing->pivot->quantity_used * $item->quantity;
+                            if ($restoreQty > 0) {
+                                $beforeIng = (float) $ing->stock;
+                                $afterIng = $beforeIng + $restoreQty;
+                                $ing->update(['stock' => $afterIng]);
+
+                                StockMovement::create([
+                                    'reference_type' => 'ingredient',
+                                    'reference_id' => $ing->id,
+                                    'item_name' => "{$ing->name} ({$ing->unit})",
+                                    'type' => 'in',
+                                    'quantity' => $restoreQty,
+                                    'before_stock' => $beforeIng,
+                                    'after_stock' => $afterIng,
+                                    'unit_cost' => $ing->cost_per_unit,
+                                    'notes' => "Rollback bahan hapus orderan {$order->invoice_number}",
+                                ]);
+                            }
+                        }
+                    }
+                }
+            }
+
+            $order->delete();
+        });
+
+        return redirect()->route('pos.index', ['tab' => 'queue'])
+            ->with('success', "Orderan {$invoice} berhasil dihapus dan stok dikembalikan.");
+    }
 }

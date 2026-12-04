@@ -197,7 +197,12 @@ class AdminController extends Controller
             }
         }
 
-        // List Orderan / Antrean Hari Ini (FIFO: urutan paling awal = #01) — untuk Kasir & Admin
+        // Saat ganti hari, tutup otomatis antrean pending hari-hari sebelumnya (rekapitulasi tetap tersimpan)
+        Order::whereDate('created_at', '<', today())
+            ->where('prep_status', 'pending')
+            ->update(['prep_status' => 'done', 'prepared_at' => now()]);
+
+        // List Orderan / Antrean Hari Ini saja (otomatis kosong/reset setiap ganti hari jam 00:00)
         $todayQueueBase = Order::with('items')
             ->whereDate('created_at', today())
             ->where('status', 'completed')

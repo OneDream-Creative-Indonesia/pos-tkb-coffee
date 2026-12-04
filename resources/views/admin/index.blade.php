@@ -791,10 +791,21 @@
                                         </div>
                                     </div>
 
-                                    <button type="button" onclick="viewPastReceipt({{ $ord->id }})"
-                                            class="rounded-xl border border-slate-200 bg-[#F7F9FF] px-3 py-1.5 text-xs font-bold text-[#2657E9] hover:bg-[#EEF3FF] transition">
-                                        Struk
-                                    </button>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" onclick="viewPastReceipt({{ $ord->id }})"
+                                                class="rounded-xl border border-slate-200 bg-[#F7F9FF] px-3 py-1.5 text-xs font-bold text-[#2657E9] hover:bg-[#EEF3FF] transition">
+                                            Struk
+                                        </button>
+                                        <form action="{{ route('pos.orders.delete', $ord) }}" method="POST"
+                                              onsubmit="return confirm('Hapus orderan {{ $ord->invoice_number }}? Stok akan dikembalikan.')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit"
+                                                    class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100 transition">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    </div>
                                 </div>
 
                                 <!-- Daftar Item Pesanan -->
@@ -882,6 +893,14 @@
                                                 <input type="hidden" name="prep_status" value="pending">
                                                 <button type="submit" class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 hover:bg-amber-100">
                                                     Belum Dibuat
+                                                </button>
+                                            </form>
+                                            <form action="{{ route('pos.orders.delete', $ord) }}" method="POST"
+                                                  onsubmit="return confirm('Hapus orderan {{ $ord->invoice_number }}? Stok akan dikembalikan.')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100">
+                                                    Hapus
                                                 </button>
                                             </form>
                                         </div>
@@ -2030,6 +2049,15 @@
         } catch (e) {}
         const initialTab = @json($activeTab);
         switchTab(initialTab);
+
+        // Otomatis refresh & kosongkan List Orderan saat pergantian hari (lewat 00:00)
+        const loadedDayKey = new Date().toLocaleDateString('en-CA');
+        setInterval(() => {
+            const nowDayKey = new Date().toLocaleDateString('en-CA');
+            if (nowDayKey !== loadedDayKey) {
+                window.location.reload();
+            }
+        }, 60000);
     });
 </script>
 @endpush

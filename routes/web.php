@@ -22,6 +22,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/kasir/checkout', [PosController::class, 'checkout'])->name('pos.checkout');
     Route::get('/kasir/orders/{order}', [PosController::class, 'showOrder'])->name('pos.orders.show');
     Route::patch('/kasir/orders/{order}/prep-status', [PosController::class, 'updatePrepStatus'])->name('pos.orders.prep');
+    Route::delete('/kasir/orders/{order}', [PosController::class, 'destroyOrder'])->name('pos.orders.delete');
 
     // Area Khusus Admin
     Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function () {
