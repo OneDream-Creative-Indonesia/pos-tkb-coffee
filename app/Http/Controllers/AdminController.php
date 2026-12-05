@@ -394,6 +394,65 @@ class AdminController extends Controller
             ->with('success', "Data '{$menu->name}' berhasil diperbarui.");
     }
 
+    public function updateMenu(Request $request, Menu $menu)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'sku' => 'required|string|max:50|unique:menus,sku,' . $menu->id,
+            'price' => 'required|numeric|min:0',
+            'cost_price' => 'required|numeric|min:0',
+            'stock' => 'required|integer|min:0',
+            'min_stock' => 'nullable|integer|min:0',
+            'image' => 'nullable|image|mimes:jpeg,jpg,png,webp,gif|max:10240',
+            'remove_image' => 'nullable|boolean',
+            'track_stock' => 'nullable|boolean',
+            'auto_deduct_ingredients' => 'nullable|boolean',
+            'is_active' => 'nullable|boolean',
+        ]);
+
+        $oldStock = $menu->stock;
+        $newStock = (int) $validated['stock'];
+
+        $updateData = [
+            'name' => $validated['name'],
+            'sku' => strtoupper($validated['sku']),
+            'price' => (float) $validated['price'],
+            'cost_price' => (float) $validated['cost_price'],
+            'stock' => $newStock,
+            'min_stock' => (int) ($validated['min_stock'] ?? $menu->min_stock),
+            'track_stock' => $request->boolean('track_stock'),
+            'auto_deduct_ingredients' => $request->boolean('auto_deduct_ingredients'),
+            'is_active' => $request->boolean('is_active'),
+        ];
+
+        if ($request->hasFile('image')) {
+            $this->menuImageService->delete($menu->image_url);
+            $updateData['image_url'] = $this->menuImageService->storeCompressed($request->file('image'));
+        } elseif ($request->boolean('remove_image')) {
+            $this->menuImageService->delete($menu->image_url);
+            $updateData['image_url'] = null;
+        }
+
+        $menu->update($updateData);
+
+        if ($oldStock !== $newStock) {
+            StockMovement::create([
+                'reference_type' => 'menu',
+                'reference_id' => $menu->id,
+                'item_name' => $menu->name,
+                'type' => 'adjustment',
+                'quantity' => $newStock - $oldStock,
+                'before_stock' => $oldStock,
+                'after_stock' => $newStock,
+                'unit_cost' => $menu->cost_price,
+                'notes' => 'Update menu oleh Admin',
+            ]);
+        }
+
+        return redirect()->route('admin.index', ['tab' => 'menus'])
+            ->with('success', "Menu '{$menu->name}' berhasil diperbarui.");
+    }
+
     public function updateMenuRecipe(Request $request, Menu $menu)
     {
         $validated = $request->validate([

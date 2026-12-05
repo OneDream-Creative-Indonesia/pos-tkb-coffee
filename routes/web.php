@@ -30,6 +30,7 @@ Route::middleware('auth')->group(function () {
 
         // Menu, Stok Menu, Harga Jual, Foto & Harga Modal (HPP)
         Route::post('/menus', [AdminController::class, 'storeMenu'])->name('menus.store');
+        Route::post('/menus/{menu}/update', [AdminController::class, 'updateMenu'])->name('menus.update');
         Route::patch('/menus/{menu}/quick', [AdminController::class, 'quickUpdateMenuStockPrice'])->name('menus.quick');
         Route::put('/menus/{menu}/recipe', [AdminController::class, 'updateMenuRecipe'])->name('menus.recipe');
         Route::delete('/menus/{menu}', [AdminController::class, 'deleteMenu'])->name('menus.delete');

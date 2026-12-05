@@ -1025,12 +1025,12 @@
                                             <tr class="hover:bg-slate-50/80">
                                                 <td class="py-3 pr-2">
                                                     <div class="flex items-center gap-2.5">
-                                                        <img src="{{ $imgSrc }}" alt="{{ $menu->name }}" class="h-10 w-10 shrink-0 rounded-full object-cover border border-slate-200">
+                                                        <img id="menu-thumb-{{ $menu->id }}" src="{{ $imgSrc }}" alt="{{ $menu->name }}" class="h-10 w-10 shrink-0 rounded-full object-cover border border-slate-200">
                                                         <div>
                                                             <div class="font-bold text-slate-800">{{ $menu->name }}</div>
                                                             <label class="mt-0.5 inline-block cursor-pointer text-[10px] font-bold text-[#2657E9] hover:underline">
-                                                                Ganti Foto
-                                                                <input type="file" name="image" form="{{ $formId }}" accept="image/*" class="hidden" onchange="this.parentElement.innerText = 'Foto dipilih ✓'">
+                                                                <span class="photo-label">Ganti Foto</span>
+                                                                <input type="file" name="image" form="{{ $formId }}" accept="image/*" class="hidden" onchange="previewInlineMenuPhoto(this, 'menu-thumb-{{ $menu->id }}')">
                                                             </label>
                                                         </div>
                                                     </div>
@@ -1062,6 +1062,25 @@
                                                                 Simpan
                                                             </button>
                                                         </form>
+
+                                                        <button type="button"
+                                                                onclick="openEditMenuModal({
+                                                                    id: {{ $menu->id }},
+                                                                    updateUrl: {{ Js::from(route('admin.menus.update', $menu)) }},
+                                                                    name: {{ Js::from($menu->name) }},
+                                                                    sku: {{ Js::from($menu->sku) }},
+                                                                    price: {{ (int) $menu->price }},
+                                                                    cost_price: {{ (int) $menu->cost_price }},
+                                                                    stock: {{ (int) $menu->stock }},
+                                                                    min_stock: {{ (int) $menu->min_stock }},
+                                                                    track_stock: {{ $menu->track_stock ? 'true' : 'false' }},
+                                                                    auto_deduct_ingredients: {{ $menu->auto_deduct_ingredients ? 'true' : 'false' }},
+                                                                    is_active: {{ $menu->is_active ? 'true' : 'false' }},
+                                                                    image: {{ Js::from($imgSrc) }}
+                                                                })"
+                                                                class="rounded-lg border border-[#B8CEFF] bg-[#EEF3FF] px-2 py-1.5 text-[11px] font-bold text-[#2657E9] hover:bg-[#DCE6FF] transition">
+                                                            Edit
+                                                        </button>
 
                                                         <button type="button" onclick="openRecipeForMenu({{ $menu->id }})"
                                                                 class="rounded-lg border border-slate-200 bg-[#F7F9FF] px-2 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-[#2657E9] hover:text-[#2657E9] transition">
@@ -1627,6 +1646,106 @@
 </div>
 
 <!-- =================================================================== -->
+<!-- MODAL EDIT MENU LENGKAP (ADMIN)                                     -->
+<!-- =================================================================== -->
+@if($isAdmin)
+<div id="edit-menu-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm no-print">
+    <div class="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+            <div>
+                <h3 class="text-base font-extrabold text-slate-900">Edit Menu Kedai</h3>
+                <p class="text-xs text-slate-400">Ubah nama, harga, stok, atau ganti foto menu.</p>
+            </div>
+            <button type="button" onclick="closeEditMenuModal()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 text-xl leading-none">&times;</button>
+        </div>
+
+        <form id="edit-menu-form" action="" method="POST" enctype="multipart/form-data" class="space-y-3.5 text-xs">
+            @csrf
+
+            <!-- Preview & Upload Foto Baru -->
+            <div class="flex items-center gap-4 rounded-xl border border-slate-200/80 bg-[#F7F9FF] p-3">
+                <img id="edit-menu-preview" src="" alt="Preview Foto Menu" class="h-16 w-16 shrink-0 rounded-full object-cover border border-slate-200 bg-white">
+                <div class="flex-1 min-w-0">
+                    <label class="block font-bold text-slate-700">Ganti Foto Menu (JPG / PNG / WebP)</label>
+                    <input type="file" id="edit-menu-image-input" name="image" accept="image/*" onchange="previewEditModalPhoto(this)"
+                           class="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-600 file:mr-2.5 file:rounded-md file:border-0 file:bg-[#2657E9] file:px-2.5 file:py-1 file:text-[11px] file:font-bold file:text-white hover:file:bg-[#1D46C4]">
+                    <label class="mt-1.5 inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-rose-600 font-semibold">
+                        <input type="checkbox" id="edit-menu-remove-image" name="remove_image" value="1" class="rounded border-slate-300 text-rose-600">
+                        <span>Hapus foto saat ini</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+                <div class="col-span-2">
+                    <label class="block font-bold text-slate-700">Nama Menu *</label>
+                    <input type="text" id="edit-menu-name" name="name" required
+                           class="mt-1 w-full rounded-xl border border-slate-200 bg-[#F7F9FF] px-3 py-2 text-slate-800 focus:border-[#2657E9] focus:bg-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700">Kode SKU *</label>
+                    <input type="text" id="edit-menu-sku" name="sku" required
+                           class="mt-1 w-full rounded-xl border border-slate-200 bg-[#F7F9FF] px-3 py-2 text-slate-800 focus:border-[#2657E9] focus:bg-white focus:outline-none">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="block font-bold text-[#2657E9]">Harga Jual (Rp) *</label>
+                    <input type="number" id="edit-menu-price" name="price" required min="0" step="500"
+                           class="mt-1 w-full rounded-xl border border-slate-200 bg-[#F7F9FF] px-3 py-2 font-extrabold text-[#2657E9] focus:border-[#2657E9] focus:bg-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700">Harga Modal / HPP (Rp) *</label>
+                    <input type="number" id="edit-menu-cost" name="cost_price" required min="0" step="100"
+                           class="mt-1 w-full rounded-xl border border-slate-200 bg-[#F7F9FF] px-3 py-2 font-bold text-slate-700 focus:border-[#2657E9] focus:bg-white focus:outline-none">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="block font-bold text-emerald-600">Stok Porsi *</label>
+                    <input type="number" id="edit-menu-stock" name="stock" required min="0"
+                           class="mt-1 w-full rounded-xl border border-slate-200 bg-[#F7F9FF] px-3 py-2 font-bold text-emerald-600 focus:border-[#2657E9] focus:bg-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700">Min. Stok Alert</label>
+                    <input type="number" id="edit-menu-min-stock" name="min_stock" min="0"
+                           class="mt-1 w-full rounded-xl border border-slate-200 bg-[#F7F9FF] px-3 py-2 text-slate-700 focus:border-[#2657E9] focus:bg-white focus:outline-none">
+                </div>
+            </div>
+
+            <div class="space-y-1.5 rounded-xl border border-slate-200/80 bg-[#F7F9FF] p-3">
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="edit-menu-track-stock" name="track_stock" value="1" class="rounded border-slate-300 text-[#2657E9]">
+                    <span class="text-slate-600 font-medium">Kurangi stok porsi saat terjual</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="edit-menu-auto-deduct" name="auto_deduct_ingredients" value="1" class="rounded border-slate-300 text-[#2657E9]">
+                    <span class="text-slate-600 font-medium">Kurangi stok bahan baku sesuai resep</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="edit-menu-is-active" name="is_active" value="1" class="rounded border-slate-300 text-[#2657E9]">
+                    <span class="text-slate-600 font-medium">Tampilkan di halaman Kasir</span>
+                </label>
+            </div>
+
+            <div class="flex gap-2.5 pt-2">
+                <button type="button" onclick="closeEditMenuModal()"
+                        class="flex-1 rounded-xl border border-slate-200 bg-slate-100 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200 transition">
+                    Batal
+                </button>
+                <button type="submit"
+                        class="flex-1 rounded-xl bg-[#2657E9] py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#1D46C4] transition">
+                    Simpan Perubahan
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
+
+<!-- =================================================================== -->
 <!-- MODAL STRUK PEMBAYARAN (RECEIPT MODAL - Full Take Away, Tanpa Pajak)-->
 <!-- =================================================================== -->
 <div id="receipt-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
@@ -1819,6 +1938,58 @@
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
             el.classList.add('ring-2', 'ring-[#2657E9]');
             setTimeout(() => el.classList.remove('ring-2', 'ring-[#2657E9]'), 2500);
+        }
+    }
+
+    function previewInlineMenuPhoto(input, thumbId) {
+        const label = input.parentElement?.querySelector('.photo-label');
+        if (input.files && input.files[0]) {
+            if (label) label.textContent = 'Foto siap disimpan ✓';
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = document.getElementById(thumbId);
+                if (img) img.src = e.target.result;
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function openEditMenuModal(menu) {
+        const modal = document.getElementById('edit-menu-modal');
+        if (!modal) return;
+        document.getElementById('edit-menu-form').action = menu.updateUrl;
+        document.getElementById('edit-menu-name').value = menu.name || '';
+        document.getElementById('edit-menu-sku').value = menu.sku || '';
+        document.getElementById('edit-menu-price').value = menu.price ?? 0;
+        document.getElementById('edit-menu-cost').value = menu.cost_price ?? 0;
+        document.getElementById('edit-menu-stock').value = menu.stock ?? 0;
+        document.getElementById('edit-menu-min-stock').value = menu.min_stock ?? 5;
+        document.getElementById('edit-menu-track-stock').checked = Boolean(menu.track_stock);
+        document.getElementById('edit-menu-auto-deduct').checked = Boolean(menu.auto_deduct_ingredients);
+        document.getElementById('edit-menu-is-active').checked = Boolean(menu.is_active);
+        document.getElementById('edit-menu-preview').src = menu.image || '';
+        document.getElementById('edit-menu-image-input').value = '';
+        document.getElementById('edit-menu-remove-image').checked = false;
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    function closeEditMenuModal() {
+        const modal = document.getElementById('edit-menu-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    function previewEditModalPhoto(input) {
+        if (input.files && input.files[0]) {
+            document.getElementById('edit-menu-remove-image').checked = false;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('edit-menu-preview').src = e.target.result;
+            };
+            reader.readAsDataURL(input.files[0]);
         }
     }
 
